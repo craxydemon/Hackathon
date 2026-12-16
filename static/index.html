@@ -3,131 +3,237 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Blue Dart — No Proof, No Status</title>
-  <link rel="stylesheet" href="/static/shared.css" />
-  <style>
-    .workspace-shell {
-      max-width: 1380px;
-      margin: 0 auto;
-      padding: 16px 16px 40px;
-    }
-    .split-phones {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-      align-items: start;
-      margin-bottom: 18px;
-    }
-    @media (max-width: 960px) {
-      .split-phones {
-        grid-template-columns: 1fr;
-      }
-    }
-    .phone-frame {
-      background: #0f172a;
-      border-radius: 26px;
-      padding: 12px;
-      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
-      border: 2px solid #1e293b;
-    }
-    .phone-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 4px 8px 10px;
-      color: #e2e8f0;
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .phone-iframe {
-      width: 100%;
-      height: 700px;
-      border: none;
-      border-radius: 16px;
-      background: #f1f5f9;
-    }
-    .dash-iframe {
-      width: 100%;
-      height: 620px;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: #f1f5f9;
-      box-shadow: var(--shadow);
-    }
-  </style>
+  <title>OAS TruthGate — Blue Dart Doorstep Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/workspace.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <div class="brand-badge">Blue Dart</div>
-      <div>
-        <div class="brand-title">No Proof, No Status</div>
-        <div class="brand-sub">Live Split-Screen Demo &amp; Route Launcher</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name" id="hdrBrandTitle">OAS TruthGate</div>
+          <div class="brand-tagline" id="hdrBrandSub">Doorstep verification before status is recorded</div>
+        </div>
       </div>
-    </div>
-    <div class="header-actions">
-      <a class="nav-pill" href="/rider" target="_blank">/rider</a>
-      <a class="nav-pill" href="/customer" target="_blank">/customer</a>
-      <a class="nav-pill" href="/dashboard" target="_blank">/dashboard</a>
+
+      <div class="topbar-controls">
+        <div class="segmented" role="tablist" aria-label="Workspace view mode">
+          <button type="button" class="seg-btn active" id="modeSplitBtn" data-mode="split" role="tab" aria-selected="true">Split View</button>
+          <button type="button" class="seg-btn" id="modePartnerBtn" data-mode="partner" role="tab" aria-selected="false">Partner</button>
+          <button type="button" class="seg-btn" id="modeCustomerBtn" data-mode="customer" role="tab" aria-selected="false">Customer</button>
+          <button type="button" class="seg-btn" id="modeSupervisorBtn" data-mode="supervisor" role="tab" aria-selected="false">
+            <span id="lblSupervisorTab">Supervisor</span>
+            <span class="count-pill hidden" id="hdrPendingBadge">0</span>
+          </button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" class="seg-btn active" id="langEnBtn" data-lang="en">EN</button>
+          <button type="button" class="seg-btn" id="langHiBtn" data-lang="hi">हिन्दी</button>
+        </div>
+
+        <button type="button" class="btn-top" id="toggleSignalsBtn" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="2" y1="14" x2="6" y2="14" /><line x1="10" y1="8" x2="14" y2="8" /><line x1="18" y1="16" x2="22" y2="16" />
+          </svg>
+          <span id="lblSignalsBtn">Signals</span>
+        </button>
+
+        <button type="button" class="btn-top" id="resetDemoBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span id="lblResetBtn">Reset</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="workspace-shell">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px;">
-      <div style="font-size:14px;">
-        <strong>TruthGate Demo Flow:</strong> On <strong>Rider App</strong> (left), tap <strong>ARRIVED</strong> &rarr; choose <strong>Yes — Present</strong> (live QR appears on <strong>Customer Phone</strong>, otherwise blank) OR <strong>Not There</strong> (4 photos + &#8377;5/min timer + Automated AI Call).
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button id="topPassCaseBtn" class="btn btn-success btn-sm" type="button">Run Case 1: PASS</button>
-        <button id="topFailCaseBtn" class="btn btn-danger btn-sm" type="button">Run Case 2: FAIL</button>
-        <button id="toggleDashBtn" class="btn btn-outline btn-sm" type="button">Toggle Dashboard</button>
-        <button id="globalResetBtn" class="btn btn-outline btn-sm" type="button">Reset Demo</button>
-      </div>
-    </div>
+  <main class="workspace-main">
+    <!-- Waybill provisional gate & live telemetry bar -->
+    <section class="status-strip" aria-label="Verification status summary">
+      <div class="waybill-track" id="waybillTrack"></div>
 
-    <div class="split-phones">
-      <div class="phone-frame">
-        <div class="phone-bar">
-          <span>1. Rider App (/rider)</span>
-          <a class="nav-pill" href="/rider" target="_blank">Open Fullscreen</a>
+      <div class="strip-meta">
+        <span class="meta-kv"><span id="lblCreditsMeta">Credits</span> <strong id="stripCredits">0</strong></span>
+        <span class="meta-kv"><span id="lblWalletMeta">Wait pay</span> <strong id="stripWallet">₹0.00</strong></span>
+        <span class="meta-kv"><span id="lblRatingMeta">Rating</span> <strong id="stripRating">4.8 ★</strong></span>
+        <span class="pill pill-ok hidden" id="stripPayProtected">Daily pay protected (AI error)</span>
+        <div class="external-links" aria-label="Standalone windows">
+          <a class="link-chip" href="/rider" target="_blank" rel="noopener">/rider</a>
+          <a class="link-chip" href="/customer" target="_blank" rel="noopener">/customer</a>
+          <a class="link-chip" href="/dashboard" target="_blank" rel="noopener">/dashboard</a>
         </div>
-        <iframe id="riderFrame" class="phone-iframe" src="/rider" title="Rider App"></iframe>
       </div>
+    </section>
 
-      <div class="phone-frame">
-        <div class="phone-bar">
-          <span>2. Customer Phone (/customer)</span>
-          <a class="nav-pill" href="/customer" target="_blank">Open Fullscreen</a>
+    <!-- Collapsible Demo Signal Controls -->
+    <section class="signals-drawer hidden" id="signalsDrawer" aria-label="Test scenarios and sensor signals">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:14px; font-weight:500;" id="lblSignalsTitle">Scenario &amp; sensor signals</div>
+          <div style="font-size:12px; color:var(--ink-muted);" id="lblSignalsSub">Simulate clean doorstep arrival, soft pin drift, mock GPS, rooted Android, or traffic congestion</div>
         </div>
-        <iframe id="customerFrame" class="phone-iframe" src="/customer" title="Customer Phone"></iframe>
+        <div class="preset-row">
+          <button type="button" class="btn btn-outline btn-compact" id="presetPassBtn">Clean doorstep (10m)</button>
+          <button type="button" class="btn btn-outline btn-compact" id="presetDriftBtn">Pin drift (220m)</button>
+          <button type="button" class="btn btn-outline btn-compact" id="presetMockBtn">Mock GPS + far (500m)</button>
+          <button type="button" class="btn btn-outline btn-compact" id="presetRootBtn">Rooted device</button>
+          <button type="button" class="btn btn-outline btn-compact" id="presetTeleportBtn">Impossible speed (25km)</button>
+        </div>
       </div>
-    </div>
 
-    <section id="dashSection">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <h2 style="margin:0; font-size:16px;">3. Supervisor Dashboard (/dashboard)</h2>
-        <a class="btn btn-outline btn-sm" href="/dashboard" target="_blank">Open Fullscreen</a>
+      <div class="signals-grid">
+        <div class="signal-group">
+          <div class="signal-group-title" id="lblGrpDevice">Device &amp; anti-spoof</div>
+          <label class="toggle-line">
+            <span id="lblSigRooted">Rooted / cloned app</span>
+            <input type="checkbox" id="sigRooted" />
+          </label>
+          <label class="toggle-line">
+            <span id="lblSigMock">Mock GPS provider</span>
+            <input type="checkbox" id="sigMock" />
+          </label>
+          <label class="toggle-line">
+            <span id="lblSigSelfieOk">Selfie matches assigned rider</span>
+            <input type="checkbox" id="sigSelfieOk" checked />
+          </label>
+          <label class="toggle-line">
+            <span id="lblSigZeroAcc">Zero-accuracy spoof (0.0m)</span>
+            <input type="checkbox" id="sigZeroAcc" />
+          </label>
+        </div>
+
+        <div class="signal-group">
+          <div class="signal-group-title" id="lblGrpDoorstep">Geofence &amp; barometer</div>
+          <label class="toggle-line">
+            <span id="lblSigUseSimGps">Use simulated doorstep GPS</span>
+            <input type="checkbox" id="sigUseSimGps" checked />
+          </label>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label for="sigDistanceM" style="font-size:12px; color:var(--ink-muted);" id="lblSigDist">Distance from pin (m)</label>
+            <select id="sigDistanceM" class="field-input">
+              <option value="12">12 m (Inside geofence)</option>
+              <option value="220">220 m (Soft drift tolerance)</option>
+              <option value="500">500 m (Far outside)</option>
+            </select>
+          </div>
+          <label class="toggle-line">
+            <span id="lblSigBaro">Phone has barometer</span>
+            <input type="checkbox" id="sigHasBaro" checked />
+          </label>
+        </div>
+
+        <div class="signal-group">
+          <div class="signal-group-title" id="lblGrpRider">Rider credibility &amp; traffic</div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label for="sigRating" style="font-size:12px; color:var(--ink-muted);" id="lblSigRating">Rider rating</label>
+            <select id="sigRating" class="field-input">
+              <option value="4.8">4.8 ★ (Grace shield active)</option>
+              <option value="3.5">3.5 ★ (Strict audit)</option>
+            </select>
+          </div>
+          <label class="toggle-line">
+            <span id="lblSigLate">Slightly late delivery</span>
+            <input type="checkbox" id="sigLate" />
+          </label>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label for="sigTraffic" style="font-size:12px; color:var(--ink-muted);" id="lblSigTraffic">Maps traffic feed</label>
+            <select id="sigTraffic" class="field-input">
+              <option value="light">Light (18% congestion)</option>
+              <option value="moderate" selected>Moderate (48% congestion)</option>
+              <option value="heavy">Heavy (84% — triggers relief)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="signal-group">
+          <div class="signal-group-title" id="lblGrpMedia">Evidence &amp; photo checks</div>
+          <label class="toggle-line">
+            <span id="lblSigBlurry">Simulate blurry photo</span>
+            <input type="checkbox" id="sigBlurry" />
+          </label>
+          <label class="toggle-line">
+            <span id="lblSigPressure">Low lobby pressure delta</span>
+            <input type="checkbox" id="sigLobbyDump" />
+          </label>
+          <button type="button" class="btn btn-outline btn-compact" id="sigSeedImpossibleBtn" style="width:100%; margin-top:4px;">
+            Seed 25km / 30s prev scan
+          </button>
+        </div>
       </div>
-      <iframe id="dashFrame" class="dash-iframe" src="/dashboard" title="Supervisor Dashboard"></iframe>
+    </section>
+
+    <!-- Dual-Instance Stage (Delivery Partner + Customer) -->
+    <section class="stage-grid" id="dualStage">
+      <!-- DELIVERY PARTNER INSTANCE -->
+      <div class="instance-wrap" id="partnerInstance">
+        <div class="instance-caption">
+          <div class="instance-title">
+            <span class="status-dot accent" id="partnerCapDot"></span>
+            <span id="lblPartnerCap">Instance 1 — Delivery Partner</span>
+          </div>
+          <span class="pill" id="partnerCapBadge">Select stop</span>
+        </div>
+
+        <div class="device-frame">
+          <div class="device-statusbar" aria-hidden="true">
+            <span class="tnum" id="partnerClock">09:41</span>
+            <div class="device-notch"></div>
+            <span id="partnerNetMeta">5G · GPS</span>
+          </div>
+          <div class="device-screen" id="partnerScreen">
+            <!-- Rendered by app.js -->
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMER RECEIVER INSTANCE -->
+      <div class="instance-wrap" id="customerInstance">
+        <div class="instance-caption">
+          <div class="instance-title">
+            <span class="status-dot" id="customerCapDot"></span>
+            <span id="lblCustomerCap">Instance 2 — Customer Phone</span>
+          </div>
+          <span class="pill" id="customerCapBadge">QR blank</span>
+        </div>
+
+        <div class="device-frame">
+          <div class="device-statusbar" aria-hidden="true">
+            <span class="tnum" id="customerClock">09:41</span>
+            <div class="device-notch"></div>
+            <span>5G · Blue Dart</span>
+          </div>
+          <div class="device-screen" id="customerScreen">
+            <!-- Rendered by app.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supervisor Hub Deck -->
+    <section class="supervisor-deck hidden" id="supervisorDeck" aria-label="Supervisor review hub and audit chain">
+      <!-- Rendered by app.js -->
     </section>
   </main>
-
-  <script>
-    document.getElementById("topPassCaseBtn").addEventListener("click", () => {
-      document.getElementById("riderFrame").contentWindow.postMessage({ type: "RUN_CASE_PASS" }, window.location.origin);
-    });
-    document.getElementById("topFailCaseBtn").addEventListener("click", () => {
-      document.getElementById("riderFrame").contentWindow.postMessage({ type: "RUN_CASE_FAIL" }, window.location.origin);
-    });
-    document.getElementById("toggleDashBtn").addEventListener("click", () => {
-      document.getElementById("dashSection").classList.toggle("hidden");
-    });
-    document.getElementById("globalResetBtn").addEventListener("click", async () => {
-      await fetch("/api/demo/reset", { method: "POST" });
-      document.getElementById("riderFrame").src = "/rider";
-      document.getElementById("customerFrame").src = "/customer";
-      document.getElementById("dashFrame").src = "/dashboard";
-    });
-  </script>
 </body>
 </html>

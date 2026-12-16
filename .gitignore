@@ -3,5 +3,8 @@ __pycache__/
 *$py.class
 .env
 .vercel
+.venv.zip
+.agents/
+oas-truthgate-prototype.html
 .DS_Store
 Thumbs.db

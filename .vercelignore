@@ -1,4 +1,8 @@
 .venv/
+.venv.zip
+.agents/
 __pycache__/
 *.pyc
 .git/
+TruthGate_BlueDart_Deck.pdf
+oas-truthgate-prototype.html

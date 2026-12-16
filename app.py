@@ -44,6 +44,8 @@ class ArrivedRequest(BaseModel):
     has_barometer: bool = True
     pressure_drop_pa: Optional[float] = 48.0
     is_slightly_late: bool = False
+    selfie_verified: bool = True
+    selfie_data_url: Optional[str] = None
 
 
 class PresenceRequest(BaseModel):
@@ -80,6 +82,7 @@ class UndeliveredRequest(BaseModel):
     pressure_drop_pa: Optional[float] = 48.0
     is_slightly_late: bool = False
     photo_clarity_ok: bool = True
+    selfie_verified: bool = True
     photos: List[PhotoEvidenceItem]
 
 
@@ -103,6 +106,23 @@ class CarryoverRequest(BaseModel):
 class SeedPrevScanRequest(BaseModel):
     distance_km: float = 25.0
     seconds_ago: float = 30.0
+
+
+class SupervisorResolveRequest(BaseModel):
+    event_id: str
+    shipment_id: str
+    resolution: str  # "ai_error_pay" | "approve_override" | "confirm_fraud"
+    note: Optional[str] = None
+
+
+class TrafficCheckRequest(BaseModel):
+    shipment_id: Optional[str] = None
+    condition: str = "moderate"  # "light" | "moderate" | "heavy"
+
+
+class WaitFastForwardRequest(BaseModel):
+    shipment_id: str
+    seconds: int = 60
 
 
 # ==============================================================================
@@ -221,6 +241,10 @@ def list_shipments() -> Dict[str, Any]:
         "rider_credits": state.rider_credits,
         "waiting_wallet_rs": round(state.waiting_wallet_rs, 2),
         "carryover_count": len(state.carryover_orders),
+        "traffic_level": state.traffic_level,
+        "daily_pay_protected": state.daily_pay_protected,
+        "ai_error_clearances": state.ai_error_clearances,
+        "rider_phone_masked": state.rider_phone_masked,
     }
 
 
@@ -242,6 +266,7 @@ def rider_arrived(req: ArrivedRequest) -> Dict[str, Any]:
         has_barometer=req.has_barometer,
         pressure_drop_pa=req.pressure_drop_pa,
         is_slightly_late=req.is_slightly_late,
+        selfie_verified=req.selfie_verified,
         now_ts=now_ts,
     )
 
@@ -255,6 +280,7 @@ def rider_arrived(req: ArrivedRequest) -> Dict[str, Any]:
         "lat": req.lat,
         "lng": req.lng,
         "accuracy": req.accuracy,
+        "selfie_data_url": req.selfie_data_url,
         "result": result,
     }
     # QR MUST STAY BLANK until rider explicitly confirms "Customer IS present"!
@@ -276,6 +302,8 @@ def rider_arrived(req: ArrivedRequest) -> Dict[str, Any]:
                 "rider_lng": req.lng,
                 "accuracy_m": req.accuracy,
                 "flags": req.flags.model_dump(),
+                "selfie_verified": req.selfie_verified,
+                "selfie_data_url": req.selfie_data_url,
                 "rider_rating": state.rider_rating,
             },
             flagged=True,
@@ -304,6 +332,8 @@ def rider_arrived(req: ArrivedRequest) -> Dict[str, Any]:
             "rider_lat": req.lat,
             "rider_lng": req.lng,
             "accuracy_m": req.accuracy,
+            "selfie_verified": req.selfie_verified,
+            "selfie_data_url": req.selfie_data_url,
             "rider_rating": state.rider_rating,
         },
         flagged=result["human_needed"],
@@ -395,6 +425,21 @@ def get_rider_live_status(shipment_id: str) -> Dict[str, Any]:
         "waiting_timer": state.compute_waiting_payout(shipment_id),
         "ai_call": state.ai_calls_by_shipment.get(shipment_id),
     }
+
+
+@app.post("/api/waiting/fast-forward")
+def fast_forward_waiting_timer(req: WaitFastForwardRequest) -> Dict[str, Any]:
+    """Advance the active waiting timer for demo purposes (up to WAITING_MAX_MINUTES)."""
+    timer = state.waiting_timers.get(req.shipment_id)
+    if not timer:
+        raise HTTPException(status_code=400, detail="No active waiting timer for this shipment.")
+    if timer.get("ended_at") is None:
+        max_sec = config.WAITING_MAX_MINUTES * 60.0
+        now_ts = time.time()
+        current_elapsed = max(0.0, now_ts - timer["started_at"])
+        next_elapsed = min(max_sec, current_elapsed + max(1, req.seconds))
+        timer["started_at"] = now_ts - next_elapsed
+    return {"ok": True, "waiting_timer": state.compute_waiting_payout(req.shipment_id)}
 
 
 @app.post("/api/call/gate-entry")
@@ -587,6 +632,7 @@ def mark_undelivered(req: UndeliveredRequest) -> Dict[str, Any]:
         pressure_drop_pa=req.pressure_drop_pa,
         is_slightly_late=req.is_slightly_late,
         photo_clarity_ok=req.photo_clarity_ok,
+        selfie_verified=req.selfie_verified,
     )
 
     if not tg["can_proceed"]:
@@ -717,6 +763,7 @@ def get_customer_state(shipment_id: Optional[str] = Query(default=None)) -> Dict
         "active_qr": active_qr_payload,
         "ai_call": state.ai_calls_by_shipment.get(target_id),
         "waiting_timer": state.compute_waiting_payout(target_id),
+        "rider_phone_masked": state.rider_phone_masked,
     }
 
 
@@ -768,6 +815,86 @@ def customer_ai_call_respond(req: AiCallRespondRequest) -> Dict[str, Any]:
     return {"ok": True, "ai_call": ai_call, "event_id": evt["event_id"]}
 
 
+@app.post("/api/traffic/check")
+def check_traffic(req: TrafficCheckRequest) -> Dict[str, Any]:
+    cond = req.condition if req.condition in ("light", "moderate", "heavy") else "moderate"
+    state.traffic_level = cond
+    profiles = {
+        "light": {"eta_multiplier": 1.0, "congestion_pct": 18, "recommended_shed": 0, "summary": "Clear corridors — normal daily route load"},
+        "moderate": {"eta_multiplier": 1.35, "congestion_pct": 48, "recommended_shed": 0, "summary": "Moderate arterial slowdown — standard SLA"},
+        "heavy": {"eta_multiplier": 1.85, "congestion_pct": 84, "recommended_shed": 2, "summary": "Heavy corridor congestion — 1-2 order no-fault relief eligible"},
+    }
+    return {"ok": True, "condition": cond, **profiles[cond]}
+
+
+@app.post("/api/supervisor/resolve")
+def resolve_supervisor_flag(req: SupervisorResolveRequest) -> Dict[str, Any]:
+    shipment = state.shipments.get(req.shipment_id)
+    if not shipment:
+        raise HTTPException(status_code=404, detail="Shipment not found")
+
+    if req.resolution not in ("ai_error_pay", "approve_override", "confirm_fraud"):
+        raise HTTPException(status_code=400, detail="Invalid resolution action")
+
+    arrival = state.arrived_location_by_shipment.get(req.shipment_id)
+
+    if req.resolution == "ai_error_pay":
+        state.daily_pay_protected = True
+        state.ai_error_clearances += 1
+        if arrival:
+            arrival["result"]["can_proceed"] = True
+            arrival["result"]["human_needed"] = False
+            arrival["result"]["decision"] = "PASS"
+        shipment["last_decision"] = "PASS"
+        evt = state.audit.append(
+            event_type="SUPERVISOR_AI_ERROR_CLEARED",
+            shipment_id=req.shipment_id,
+            decision="PASS",
+            truth_score=100,
+            reason=req.note or "Supervisor confirmed AI/sensor error — full daily pay protected, zero penalty",
+            evidence={"resolved_event_id": req.event_id, "daily_pay_protected": True},
+            flagged=False,
+        )
+    elif req.resolution == "approve_override":
+        if arrival:
+            arrival["result"]["can_proceed"] = True
+            arrival["result"]["human_needed"] = False
+            arrival["result"]["decision"] = "PASS"
+        shipment["last_decision"] = "PASS"
+        evt = state.audit.append(
+            event_type="SUPERVISOR_APPROVED",
+            shipment_id=req.shipment_id,
+            decision="PASS",
+            truth_score=85,
+            reason=req.note or "Supervisor manually verified rider evidence and cleared handover",
+            evidence={"resolved_event_id": req.event_id},
+            flagged=False,
+        )
+    else:
+        if arrival:
+            arrival["result"]["can_proceed"] = False
+        shipment["last_decision"] = "FAIL+FLAG"
+        evt = state.audit.append(
+            event_type="SUPERVISOR_FRAUD_CONFIRMED",
+            shipment_id=req.shipment_id,
+            decision="FAIL+FLAG",
+            truth_score=0,
+            reason=req.note or "Supervisor confirmed integrity violation — bonus hold applied",
+            evidence={"resolved_event_id": req.event_id},
+            flagged=False,
+        )
+
+    res_record = {
+        "event_id": req.event_id,
+        "shipment_id": req.shipment_id,
+        "resolution": req.resolution,
+        "resolved_by_event_id": evt["event_id"],
+        "timestamp": time.time(),
+    }
+    state.supervisor_resolutions[req.event_id] = res_record
+    return {"ok": True, "resolution": res_record, "summary": state.summary_counts()}
+
+
 # ==============================================================================
 # SUPERVISOR DASHBOARD ENDPOINT
 # ==============================================================================
@@ -779,6 +906,8 @@ def get_dashboard() -> Dict[str, Any]:
         "summary": state.summary_counts(),
         "rider_rating": state.rider_rating,
         "carryover_orders": state.carryover_orders,
+        "supervisor_resolutions": state.supervisor_resolutions,
+        "traffic_level": state.traffic_level,
         "chain_status": state.audit.verify_chain(),
         "events": events_newest_first,
         "flagged_exceptions": flagged_exceptions,

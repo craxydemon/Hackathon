@@ -25,6 +25,11 @@ class AppState:
         self.rider_credits: int = 0  # Verified Delivered + Verified Undelivered equal credits
         self.waiting_wallet_rs: float = 0.0
         self.carryover_orders: List[str] = []
+        self.daily_pay_protected: bool = False
+        self.ai_error_clearances: int = 0
+        self.traffic_level: str = "moderate"
+        self.rider_phone_masked: str = "+91 98201 44***"
+        self.supervisor_resolutions: Dict[str, Dict[str, Any]] = {}
 
         # Active QR tokens keyed by shipment_id.
         # Generated ONLY when rider taps ARRIVED and confirms Customer IS Present.
@@ -84,6 +89,13 @@ class AppState:
             "disputes": self.dispute_count,
             "rider_credits": self.rider_credits,
             "waiting_wallet_rs": round(self.waiting_wallet_rs, 2),
+            "ai_error_clearances": self.ai_error_clearances,
+            "daily_pay_protected": self.daily_pay_protected,
+            "pending_reviews": sum(
+                1
+                for e in events
+                if e.get("flagged") and e.get("event_id") not in self.supervisor_resolutions
+            ),
         }
 
 

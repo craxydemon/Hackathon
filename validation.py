@@ -48,17 +48,19 @@ def evaluate_truthgate(
     expected_floor: int = 4,
     is_slightly_late: bool = False,
     photo_clarity_ok: bool = True,
+    selfie_verified: bool = True,
     now_ts: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Two-stage TruthGate check:
-      Stage 1: Instant hard-fail integrity checks (rooted, mock GPS, accuracy=0, impossible travel).
+      Stage 1: Instant hard-fail integrity checks (rooted, mock GPS,
+               unverified partner selfie, accuracy=0, impossible travel).
                Any hard fail -> instant flag, real supervisor involved.
       Stage 2: Weighted Truth Score (0-100):
                - Geofencing (35 pts: full inside 100m, mild deduction up to 400m, 0 beyond)
                - Average Travel Speed & Delivery Timing (30 pts)
                - Barometer / Altitude (20 pts; skipped fairly if phone lacks barometer)
-               - Photo & Device Integrity (15 pts)
+               - Device, Selfie & Photo Integrity (15 pts)
                4-5 star riders get no flag/penalty for minor lateness.
     """
     now_ts = now_ts if now_ts is not None else time.time()
@@ -85,11 +87,13 @@ def evaluate_truthgate(
     # --- Stage 1: Hardcore instant flags ---
     instant_flags: List[str] = []
     if rooted:
-        instant_flags.append("Rooted Android / tampered OS detected")
+        instant_flags.append("Rooted Android / cloned app detected")
     if bootloader_unlocked:
         instant_flags.append("Bootloader unlocked / device integrity compromised")
     if mock_location:
         instant_flags.append("Mock / spoofed GPS provider detected")
+    if not selfie_verified:
+        instant_flags.append("Verification selfie failed — partner identity unconfirmed")
     if accuracy_m is not None and accuracy_m == 0:
         instant_flags.append("Spoof heuristic: GPS accuracy reported as exactly 0.0m")
     if implied_speed_kmh > config.IMPOSSIBLE_TRAVEL_SPEED_KMH:
@@ -238,6 +242,7 @@ def evaluate_truthgate(
             "score": integrity_pts,
             "max_score": 15,
             "instant_flags": instant_flags,
+            "selfie_verified": selfie_verified,
             "reason": integrity_reason,
         },
     }
