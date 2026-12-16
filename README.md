@@ -2,6 +2,8 @@
 
 A working hackathon prototype for **TruthGate**, a tamper-resistant delivery verification system built with **FastAPI (Python)** + in-memory state and a mobile-first **HTML/CSS/JS** frontend.
 
+# Access the preview here:
+https://prototype.ojasdsouza.in
 ## Quick Start
 
 1. **Activate / use `.venv` and run the server**:
