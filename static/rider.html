@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blue Dart Rider — TruthGate</title>
+  <link rel="stylesheet" href="/static/shared.css" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="/static/rider.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-badge">TruthGate</div>
+      <div>
+        <div class="brand-title">Rider App</div>
+        <div class="brand-sub">No Proof, No Status</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="nav-pill" href="/customer" target="_blank">Customer</a>
+      <a class="nav-pill" href="/dashboard" target="_blank">Dashboard</a>
+      <button id="toggleDebugBtn" class="nav-pill" type="button">Debug</button>
+    </div>
+  </header>
+
+  <main class="mobile-shell">
+    <!-- RIDER TRUST & INCENTIVE BAR -->
+    <section class="card" style="padding:12px 14px; background:#0a2540; color:#fff; border:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <span id="riderRatingBadge" class="badge badge-pass" style="font-size:12px;">4.8 &#9733; Cushion Active</span>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:4px;">
+            Credits: <strong id="riderCreditsVal">0</strong> (Verified Undelivered = Delivered) &bull;
+            Wait Pay: <strong id="waitingWalletVal">&#8377;0.00</strong>
+          </div>
+        </div>
+        <button id="trafficCarryoverBtn" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);" type="button">
+          Traffic? Drop 1–2 Orders
+        </button>
+      </div>
+    </section>
+
+    <!-- HIDDEN DEBUG PANEL -->
+    <section id="debugPanel" class="card hidden" style="border: 2px dashed #6366f1; background: #f8fafc;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="margin:0; color:#4f46e5;">Demo Debug Panel (Simulated Signals)</div>
+        <button id="closeDebugBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+
+      <label class="switch-row">
+        <span>Use Fake GPS Override</span>
+        <input id="dbgUseFakeGps" type="checkbox" />
+      </label>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:10px 0;">
+        <div>
+          <label class="small" for="dbgLat">Lat</label>
+          <input id="dbgLat" type="number" step="0.000001" />
+        </div>
+        <div>
+          <label class="small" for="dbgLng">Lng</label>
+          <input id="dbgLng" type="number" step="0.000001" />
+        </div>
+        <div>
+          <label class="small" for="dbgAcc">Accuracy (m)</label>
+          <input id="dbgAcc" type="number" step="1" value="12" />
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+        <button id="presetNearBtn" class="btn btn-outline btn-sm" type="button">At Consignee (~10m)</button>
+        <button id="presetDriftBtn" class="btn btn-outline btn-sm" type="button">Soft Drift (220m)</button>
+        <button id="presetFarBtn" class="btn btn-outline btn-sm" type="button">Far Outside (500m)</button>
+        <button id="presetZeroAccBtn" class="btn btn-outline btn-sm" type="button">Zero Acc Spoof (0m)</button>
+        <button id="presetImpossibleBtn" class="btn btn-outline btn-sm" type="button">Seed Prev Scan 25km</button>
+      </div>
+
+      <div class="card-title" style="margin-top:8px;">Stage 1 Instant Flags (simulated)</div>
+      <label class="switch-row">
+        <span>Rooted Android</span>
+        <input id="dbgRooted" type="checkbox" />
+      </label>
+      <label class="switch-row">
+        <span>Bootloader Unlocked</span>
+        <input id="dbgBootloader" type="checkbox" />
+      </label>
+      <label class="switch-row">
+        <span>Mock Location Active</span>
+        <input id="dbgMockLoc" type="checkbox" />
+      </label>
+
+      <div class="card-title" style="margin-top:10px;">Stage 2 Truth Score Signals</div>
+      <label class="switch-row">
+        <span>Phone Has Barometer</span>
+        <input id="dbgHasBarometer" type="checkbox" checked />
+      </label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0;">
+        <div>
+          <label class="small" for="dbgPressurePa">Pressure Drop (Pa)</label>
+          <input id="dbgPressurePa" type="number" value="48" />
+        </div>
+        <div>
+          <label class="small" for="dbgRating">Rider Rating (1–5&#9733;)</label>
+          <select id="dbgRating">
+            <option value="4.8" selected>4.8 &#9733; (No-flag cushion)</option>
+            <option value="3.5">3.5 &#9733; (&lt; 4&#9733; strict audit)</option>
+          </select>
+        </div>
+      </div>
+      <label class="switch-row">
+        <span>Slightly Late Delivery</span>
+        <input id="dbgSlightlyLate" type="checkbox" />
+      </label>
+      <label class="switch-row" style="border-bottom:none;">
+        <span>Simulate Blurry Photo</span>
+        <input id="dbgBlurryPhoto" type="checkbox" />
+      </label>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+        <button id="fillTestPhotosBtn" class="btn btn-outline btn-sm" style="width:100%;" type="button">Generate 4 Test Photos</button>
+        <button id="resetDemoBtn" class="btn btn-danger btn-sm" style="width:100%;" type="button">Reset Demo</button>
+      </div>
+    </section>
+
+    <!-- 2-CASE QUICK DEMO LAUNCHER -->
+    <section class="card" style="padding:12px 14px;">
+      <div class="card-title" style="margin-bottom:8px;">Quick Demo Cases (1-Click)</div>
+      <div class="btn-row">
+        <button id="demoCasePassBtn" class="btn btn-success btn-sm" style="width:100%; min-height:44px;" type="button">
+          Case 1: PASS (QR Flow)
+        </button>
+        <button id="demoCaseFailBtn" class="btn btn-danger btn-sm" style="width:100%; min-height:44px;" type="button">
+          Case 2: FAIL (Instant Flag)
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 1: SHIPMENT SCREEN -->
+    <section id="step1Section" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">Active Delivery Stop</div>
+        <span id="gpsModePill" class="badge badge-neutral">Browser GPS</span>
+      </div>
+
+      <label class="small" for="shipmentSelect" style="display:block; margin-bottom:4px;">Select Assigned Shipment</label>
+      <select id="shipmentSelect" style="margin-bottom:14px;"></select>
+
+      <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span id="shipmentIdLabel" class="mono" style="font-weight:800; font-size:15px;"></span>
+          <span id="shipmentStatusBadge" class="badge badge-neutral"></span>
+        </div>
+        <div id="consigneeName" style="font-size:19px; font-weight:800; margin-bottom:4px;"></div>
+        <div id="consigneeAddress" style="font-size:14px; color:#334155; margin-bottom:8px;"></div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted);">
+          <span id="shipmentCod"></span>
+          <span id="consigneeCoords" class="mono"></span>
+        </div>
+      </div>
+
+      <div id="gpsPreviewText" class="small" style="margin-bottom:8px;">
+        Tap ARRIVED to run integrity checks. Customer QR stays blank until you confirm presence.
+      </div>
+      <div id="gpsQuickHelper" class="hidden" style="margin-bottom:12px;">
+        <div class="alert alert-warn" style="margin-bottom:8px; font-size:13px;" id="gpsQuickHelperMsg"></div>
+        <button id="quickUseConsigneeGpsBtn" class="btn btn-outline btn-sm" style="width:100%;" type="button">
+          Simulate GPS at Consignee (~10m) for Demo
+        </button>
+      </div>
+
+      <button id="arrivedBtn" class="btn btn-hero" type="button">ARRIVED</button>
+
+      <div id="alreadyCompletedNotice" class="alert alert-info hidden" style="margin-top:12px; margin-bottom:0;">
+        This shipment is finalized. Pick another shipment above or Reset Demo in Debug.
+      </div>
+    </section>
+
+    <!-- STEP 2: INTEGRITY RESULT + "IS CUSTOMER THERE?" -->
+    <section id="step2Section" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">TruthGate Check</div>
+        <span id="decisionBadge" class="badge"></span>
+      </div>
+
+      <div id="decisionBanner" class="alert"></div>
+      <div id="checksList"></div>
+
+      <div id="blockedStopBox" class="hidden" style="margin-top:12px;">
+        <div class="alert alert-fail" style="margin-bottom:10px;">
+          <strong>Instant Flag &rarr; Real Supervisor Involved:</strong> Status blocked and escalated.
+        </div>
+        <div class="btn-row">
+          <button id="retryFromBlockedBtn" class="btn btn-outline" type="button">Back</button>
+          <button id="blockedUseConsigneeGpsBtn" class="btn btn-primary" type="button">Use Clean Demo GPS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: CUSTOMER PRESENCE CHECK (GENERATES QR ONLY IF YES) -->
+    <section id="step3Section" class="card hidden">
+      <div class="card-title">Customer Presence Check</div>
+      <p style="font-size:18px; font-weight:800; margin:0 0 6px;">Is the customer there?</p>
+      <p class="small" style="margin:0 0 14px;">
+        Customer's QR stays <strong>blank</strong> unless you tap Yes. Tapping No starts the &#8377;5/min timer &amp; AI call.
+      </p>
+      <div class="btn-row">
+        <button id="availYesBtn" class="btn btn-success" type="button">Yes — Present</button>
+        <button id="availNoBtn" class="btn btn-warning" type="button">Not There</button>
+      </div>
+    </section>
+
+    <!-- PATH A: CUSTOMER PRESENT -> QR SCANNER -->
+    <section id="pathASection" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">Path A — On-Spot QR Scanner</div>
+        <span class="badge badge-pass">QR Live on /customer</span>
+      </div>
+      <p class="small" style="font-size:13px; margin-top:0;">
+        A fresh QR just appeared on the customer's phone (<strong>/customer</strong>). Scan it for verified handover.
+      </p>
+
+      <div id="qrScannerBox" style="background:#0f172a; border-radius:12px; overflow:hidden; margin-bottom:12px; min-height:60px;">
+        <div id="qrReader" style="width:100%;"></div>
+      </div>
+
+      <div style="display:grid; gap:10px; margin-bottom:12px;">
+        <button id="startScannerBtn" class="btn btn-primary" type="button">Open Camera QR Scanner</button>
+        <button id="stopScannerBtn" class="btn btn-outline hidden" type="button">Stop Camera Scanner</button>
+        <a class="btn btn-outline" href="/customer" target="_blank">Open Customer Phone (/customer)</a>
+      </div>
+
+      <div style="border-top:1px solid var(--border); padding-top:12px;">
+        <div class="small" style="margin-bottom:8px;">Demo Fallbacks:</div>
+        <div style="display:grid; gap:8px;">
+          <button id="simScanValidBtn" class="btn btn-success" type="button">Simulate Scan (Customer Active QR)</button>
+          <div class="btn-row">
+            <button id="simScanExpiredBtn" class="btn btn-outline btn-sm" style="width:100%;" type="button">Simulate Expired QR</button>
+            <button id="simScanTamperedBtn" class="btn btn-outline btn-sm" style="width:100%;" type="button">Simulate Tampered QR</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pathAResult" class="hidden" style="margin-top:12px;"></div>
+      <button id="nextDeliveryFromABtn" class="btn btn-outline hidden" style="margin-top:10px;" type="button">Next Delivery Stop</button>
+    </section>
+
+    <!-- PATH B: NOT THERE -> 4 PHOTOS + WAITING TIMER (RS 5/MIN) + AI CALL -->
+    <section id="pathBSection" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="card-title" style="margin:0;">Path B — Not There Proof</div>
+        <span class="badge badge-warn">&#8377;5/min Wait + AI Call</span>
+      </div>
+
+      <!-- LIVE WAITING TIMER -->
+      <div class="alert alert-info" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div>
+          <strong>Waiting Timer (&#8377;5/min, max 10m)</strong><br/>
+          <span class="small" style="color:#1e40af;">Credited if AI confirms customer away</span>
+        </div>
+        <div style="text-align:right;">
+          <div id="waitTimerClock" class="mono" style="font-weight:800; font-size:18px;">00:00</div>
+          <div id="waitTimerRupees" class="small" style="font-weight:700; color:#0052cc;">&#8377;0.00</div>
+        </div>
+      </div>
+
+      <!-- AUTOMATED AI CALL LIVE STATUS -->
+      <div id="riderAiStatusBox" class="alert alert-warn" style="margin-bottom:12px;">
+        <div id="riderAiStatusText">Automated AI Call ringing customer (2 &times; 15s)...</div>
+        <button id="switchToQrFromBridgeBtn" class="btn btn-success btn-sm hidden" style="margin-top:8px; width:100%;" type="button">
+          Customer Found! Switch to On-Spot QR Handover
+        </button>
+      </div>
+
+      <!-- 4 MANDATORY CAMERA PHOTOS -->
+      <h3 style="font-size:15px; margin:0 0 6px;">Capture 4 Surrounding Photos (Camera Only)</h3>
+      <p class="small" style="margin:0 0 10px;">
+        Flat / Door, Parcel, Nearest Road, Building / Complex. Truth Score runs silently during upload.
+      </p>
+      <div id="photoSlotsGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;"></div>
+
+      <button id="gateCallBtn" class="btn btn-outline btn-sm" style="width:100%; margin-bottom:12px;" type="button">
+        Call Customer Directly (Denied Gate Entry)
+      </button>
+      <div id="gateCallStatus" class="small hidden" style="margin-bottom:10px; color:var(--green); font-weight:700;"></div>
+
+      <button id="submitUndeliveredBtn" class="btn btn-warning" type="button">
+        Submit Verified Undelivered Proof
+      </button>
+
+      <div id="pathBResult" class="hidden" style="margin-top:12px;"></div>
+      <button id="nextDeliveryFromBBtn" class="btn btn-outline hidden" style="margin-top:10px;" type="button">Next Delivery Stop</button>
+    </section>
+  </main>
+</body>
+</html>

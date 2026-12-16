@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisor Dashboard — TruthGate Blue Dart</title>
+  <link rel="stylesheet" href="/static/shared.css" />
+  <script src="/static/dashboard.js" defer></script>
+  <style>
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 820px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stat-val {
+      font-size: 26px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+    .event-row {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .event-summary {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .event-summary:hover {
+      background: #f8fafc;
+    }
+    .event-details {
+      padding: 14px;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .photo-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+    }
+    .photo-card img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 7px;
+      margin-bottom: 6px;
+    }
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      margin-right: 6px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-badge">Supervisor</div>
+      <div>
+        <div class="brand-title">TruthGate Console</div>
+        <div class="brand-sub"><span class="live-dot"></span>Live 2s polling &bull; Weighted Truth Score &amp; Audit Chain</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="nav-pill" href="/rider" target="_blank">Rider</a>
+      <a class="nav-pill" href="/customer" target="_blank">Customer</a>
+      <button id="dashResetBtn" class="nav-pill" type="button" style="border-color:#f87171; color:#fecaca;">Reset Demo</button>
+    </div>
+  </header>
+
+  <main class="dashboard-shell">
+    <!-- SUMMARY COUNTERS -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="small">Total Events</div>
+        <div id="statTotal" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="small">Verified (No Human)</div>
+        <div id="statVerified" class="stat-val" style="color:var(--green);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="small">Human / Flagged</div>
+        <div id="statBlocked" class="stat-val" style="color:var(--red);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="small">Rider Credits</div>
+        <div id="statCredits" class="stat-val" style="color:var(--bd-blue);">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="small">Wait Pay Credited</div>
+        <div id="statWaitWallet" class="stat-val" style="color:var(--amber);">&#8377;0.00</div>
+      </div>
+    </section>
+
+    <!-- HASH-CHAINED AUDIT INDICATOR -->
+    <section id="chainBanner" class="alert alert-pass" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        <strong>Hash-Chained Audit Log:</strong> <span id="chainText">Checking integrity...</span>
+      </div>
+      <span id="chainBadge" class="badge badge-pass">CHAIN VALID</span>
+    </section>
+
+    <div style="display:grid; grid-template-columns: 1fr; gap:16px;">
+      <!-- SHIPMENT FLEET STATUS -->
+      <section class="card">
+        <div class="card-title">Live Shipment Status (5 Seeded Stops)</div>
+        <div id="shipmentsStrip" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px;"></div>
+      </section>
+
+      <!-- FLAGGED EXCEPTIONS QUEUE (HUMAN REVIEW) -->
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="card-title" style="margin:0; color:var(--red);">Real Human Review Queue (Instant Flags &amp; Score &lt; 70)</div>
+          <span id="flagCountBadge" class="badge badge-fail">0 Flags</span>
+        </div>
+        <div id="flaggedQueue">
+          <div class="small">No supervisor escalations yet.</div>
+        </div>
+      </section>
+
+      <!-- LIVE EVENT FEED -->
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="card-title" style="margin:0;">Live Status Validation Feed (Click row to expand Truth Score &amp; evidence)</div>
+          <span id="lastPollText" class="small"></span>
+        </div>
+        <div id="eventsFeed">
+          <div class="small">Waiting for rider activity...</div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
